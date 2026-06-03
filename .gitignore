@@ -1,0 +1,9 @@
+node_modules/
+bin-native/
+dist/
+build/sea-prep.blob
+*.log
+.env
+/out/
+/test-out/
+.DS_Store

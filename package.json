@@ -1,0 +1,31 @@
+{
+  "name": "bili-notes-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "把 B 站视频转成结构化 Markdown 笔记的本地工具（Phase 1 内核闭环）",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "bili-notes": "bin/cli.ts"
+  },
+  "scripts": {
+    "cli": "tsx bin/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "build:native": "sh native-src/build.sh",
+    "bundle:core": "node build/bundle-core.mjs",
+    "build:core:sea": "node build/bundle-core.mjs && node build/make-sea.mjs",
+    "build:desktop:pre": "pnpm -C ui build && pnpm build:core:sea",
+    "tauri": "tauri",
+    "desktop": "node build/bundle-core.mjs && tauri dev"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.11.2",
+    "@types/node": "^25.9.1",
+    "esbuild": "^0.28.0",
+    "postject": "1.0.0-alpha.6",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.3"
+  }
+}

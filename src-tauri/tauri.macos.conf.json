@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "../dist/core-aarch64-apple-darwin": "core-aarch64-apple-darwin",
+      "../bin-native/extract_frame": "bin-native/extract_frame",
+      "../bin-native/ocr_json": "bin-native/ocr_json"
+    }
+  }
+}

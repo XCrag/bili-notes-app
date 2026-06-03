@@ -1,0 +1,47 @@
+[package]
+name = "app"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+license = ""
+repository = ""
+edition = "2021"
+rust-version = "1.77.2"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.6.2", features = [] }
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+tauri = { version = "2.11.2", features = [] }
+tauri-plugin-log = "2"
+tokio = { version = "1", features = ["process", "io-util", "fs"] }
+tauri-plugin-store = "2"
+# 单实例守卫：防止重复启动多实例并发写下载临时文件（见 lib.rs run()）。
+tauri-plugin-single-instance = "2"
+# P1.2 打开日志目录：设置页"打开日志目录"按钮经 Rust command 调用 opener，前端无需持有路径或 opener 权限。
+tauri-plugin-opener = "2"
+
+# P3.2 二进制按需下载器（binaries.rs）依赖。优先纯 Rust 实现以规避 C 依赖、利于跨平台分发：
+# reqwest 走 rustls（非 OpenSSL）、lzma-rs 纯 Rust 解 xz（替代 xz2 的 liblzma C 绑定）、zip 仅启纯 Rust deflate。
+reqwest = { version = "0.12", default-features = false, features = ["stream", "rustls-tls"] }
+sha2 = "0.10"
+sevenz-rust = "0.6"
+lzma-rs = "0.3"
+tar = "0.4"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+futures-util = "0.3"
+
+# P1.1 密钥加密存储：apiKey/sessdata 存系统钥匙串（mac Keychain / win Credential Manager /
+# linux Secret Service），替代明文 settings.json。
+# 注意：keyring v3 默认无 feature 会退化成不持久化的 mock store，必须显式声明各平台后端；
+# Linux 用 sync-secret-service + crypto-rust 走纯 Rust 加密，与本项目"避免 C 依赖"一致（运行期需 Secret Service 守护进程）。
+keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
