@@ -1,0 +1,115 @@
+# P1.4 三平台打包发布流水线。
+# 触发策略：push tag v* → 三平台构建并创建 GitHub Release 草稿上传安装包；
+#           push / PR 到 main → 仅构建验证，不创建 Release。
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+# 同一 ref 的新推送取消进行中的旧构建，避免堆积浪费 Actions 配额。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# tag 发版时创建 Release、上传产物需要写权限；push / PR 验证时不会真正用到。
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      # 单平台失败不打断其余平台，便于一次性看全三平台问题。
+      fail-fast: false
+      matrix:
+        include:
+          # mac 必须 arm64 runner：core 二进制是 core-aarch64-apple-darwin，
+          # 且 Node SEA 不支持交叉编译（make-sea.mjs 有架构校验）。macos-latest 现为 Apple Silicon。
+          - os: macos-latest
+            platform: macos
+            args: ""
+          - os: windows-latest
+            platform: windows
+            args: ""
+          # 选 22.04 而非 24.04：产物链接更低版本 glibc，兼容更多用户的老系统。
+          # rpm 打包需 rpmbuild（runner 未自带），首版只出 deb + appimage 覆盖绝大多数 Linux 用户。
+          - os: ubuntu-22.04
+            platform: linux
+            args: "--bundles deb,appimage"
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          # 对齐本机 pnpm 10.30.3 与 lockfileVersion 9.0。
+          version: 10
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          # 对齐本机 v24.13.1：make-sea.mjs 的 SEA 流程按 v24 行为设计并验证，
+          # 复制的正是本步骤的 node 二进制作为 SEA 母体，版本须与已验证环境一致。
+          node-version: 24
+          cache: pnpm
+          # ui 是无 workspace 的独立子项目，两处 lockfile 都纳入缓存键。
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            ui/pnpm-lock.yaml
+
+      - name: 安装 Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust 构建缓存
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: 安装 Linux 系统依赖（Tauri 2）
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            librsvg2-dev \
+            libsoup-3.0-dev \
+            libayatana-appindicator3-dev \
+            build-essential curl wget file libxdo-dev libssl-dev
+
+      # bin-native/ 的 swift 二进制被 .gitignore 忽略不入 git，mac 打包需作为 resources，
+      # 故 fresh checkout 后必须现编译（macos runner 自带 swiftc）。
+      - name: 编译 macOS Swift sidecar
+        if: matrix.platform == 'macos'
+        run: pnpm build:native
+
+      # 根与 ui 各自独立安装（无 pnpm workspace）。beforeBuildCommand 里会 pnpm -C ui build，
+      # 故 ui 依赖必须在 tauri-action 之前就位。
+      - name: 安装依赖（根 + ui）
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm -C ui install --frozen-lockfile
+
+      # tauri-action 会调用 tauri build，自动执行 beforeBuildCommand(=pnpm build:desktop:pre)：
+      # pnpm -C ui build → bundle-core(esbuild) → make-sea(SEA→dist/core-<triple>)，
+      # 随后 cargo build + 各平台 bundle。原生 runner 下不传 --target，让 make-sea 经 rustc host 自取 triple。
+      - name: 构建并发布（Tauri）
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # CI 无 FUSE，AppImage 打包改走解压执行模式，否则 linuxdeploy 失败。
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        with:
+          # 仅 tag 触发时设 tagName → 创建 Release；push / PR 留空 → tauri-action 只构建不发布。
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          releaseName: ${{ github.ref_type == 'tag' && format('Bili Notes {0}', github.ref_name) || '' }}
+          releaseBody: "下载对应平台安装包。当前为未签名构建：mac 首次打开需右键「打开」，Windows 可能触发 SmartScreen 提示，选择仍要运行即可。"
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
