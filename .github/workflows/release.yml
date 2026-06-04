@@ -105,6 +105,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # CI 无 FUSE，AppImage 打包改走解压执行模式，否则 linuxdeploy 失败。
           APPIMAGE_EXTRACT_AND_RUN: "1"
+          # P2.1 自动更新签名：bundle.createUpdaterArtifacts 开启后，tauri-action 用此私钥对各平台
+          # 安装包签名生成 .sig，并汇总生成 latest.json 一并上传到 Release，供 app 内 updater 校验下载。
+          # 私钥（空密码）需在仓库 Settings → Secrets 配置 TAURI_SIGNING_PRIVATE_KEY；
+          # 空密码私钥无需密码，未配置的 PASSWORD secret 解析为空串恰好匹配，无需额外处理。
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           # 仅 tag 触发时设 tagName → 创建 Release；push / PR 留空 → tauri-action 只构建不发布。
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}

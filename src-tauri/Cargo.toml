@@ -45,3 +45,10 @@ futures-util = "0.3"
 # 注意：keyring v3 默认无 feature 会退化成不持久化的 mock store，必须显式声明各平台后端；
 # Linux 用 sync-secret-service + crypto-rust 走纯 Rust 加密，与本项目"避免 C 依赖"一致（运行期需 Secret Service 守护进程）。
 keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+
+# P2.1 应用内自动更新（仅桌面）：updater 负责检查/下载/安装更新包，process 提供安装后 relaunch 重启。
+# updater 插件在移动端不存在，按官方建议用 target cfg 限定为三桌面平台；process 一并随桌面更新流程限定，
+# 与 lib.rs 中 #[cfg(desktop)] 的插件注册严格对应（非桌面目标编译时这两个 crate 不参与，注册代码同样被 cfg 剔除）。
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // P2.3 完整 UI 编排：按需阻断 + reactive 状态机 + 组件组装。
-import { ref, reactive } from "vue";
+import { ref, reactive, onMounted } from "vue";
 import {
   AccordionRoot,
   AccordionItem,
@@ -13,6 +13,7 @@ import EpisodeProgress from "./components/EpisodeProgress.vue";
 import WriterPreview from "./components/WriterPreview.vue";
 import DownloadProgress from "./components/DownloadProgress.vue";
 import { startJob, loadSettings, extractBvid, hasSecret } from "./lib/tauri";
+import { useUpdater } from "./lib/updater";
 import {
   applyEvent,
   applyDownloadEvent,
@@ -22,6 +23,12 @@ import {
 } from "./lib/state";
 
 const settingsDialog = ref<InstanceType<typeof SettingsDialog> | null>(null);
+
+const updater = useUpdater();
+// 启动时静默检查更新：发现新版仅在 header 轻提示，无更新或网络失败均不打扰用户（见 lib/updater 的 silent 分支）。
+onMounted(() => {
+  void updater.check(true);
+});
 
 const bvid = ref("");
 const quality = ref("1080p");
@@ -103,10 +110,19 @@ async function runJob() {
           </h1>
           <p class="text-xs text-gray-500 mt-1">把 B 站视频转成结构化 Markdown 笔记</p>
         </div>
-        <button
-          @click="settingsDialog?.open()"
-          class="px-3 py-1.5 text-xs text-gray-400 hover:text-gray-200 hover:bg-gray-800 rounded-md transition-colors"
-        >设置</button>
+        <div class="flex items-center gap-2">
+          <!-- P2.1 启动静默检查发现新版时的轻提示：点击打开设置页继续下载安装；无新版/检查失败不显示，不打扰。 -->
+          <button
+            v-if="updater.state.status === 'available'"
+            @click="settingsDialog?.open()"
+            data-testid="app-update-available"
+            class="px-2.5 py-1 text-xs rounded-md bg-blue-600/20 text-blue-300 border border-blue-700/50 hover:bg-blue-600/30 transition-colors whitespace-nowrap"
+          >🆕 新版本 v{{ updater.state.version }}</button>
+          <button
+            @click="settingsDialog?.open()"
+            class="px-3 py-1.5 text-xs text-gray-400 hover:text-gray-200 hover:bg-gray-800 rounded-md transition-colors"
+          >设置</button>
+        </div>
       </header>
 
       <section class="bg-gray-900 border border-gray-800 rounded-xl p-5">

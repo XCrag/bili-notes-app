@@ -20,6 +20,7 @@ import {
   type ProviderKind,
   type SecretName,
 } from "../lib/tauri";
+import UpdaterSection from "./UpdaterSection.vue";
 
 const emit = defineEmits<{ configured: [] }>();
 
@@ -236,6 +237,9 @@ async function onOpenLogDir() {
               </p>
             </label>
           </div>
+
+          <!-- P2.1 应用更新入口：检查/下载/安装更新包并重启生效，状态机封装于子组件。 -->
+          <UpdaterSection />
         </div>
 
         <p

@@ -195,6 +195,13 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }));
+
+        // P2.1 自动更新：updater 提供「检查/下载/安装」更新包能力，process 提供安装后 relaunch 重启。
+        // 仅桌面注册（移动端无 updater 插件，对应 Cargo 的 target cfg 依赖）；
+        // 前端经设置页「检查更新」入口与启动静默检查触发，签名校验依赖 tauri.conf 的 plugins.updater.pubkey。
+        builder = builder
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(tauri_plugin_process::init());
     }
 
     // 日志：release 与 debug 均落盘到 OS 日志目录（分发后用户可经"打开日志目录"导出排障）；
